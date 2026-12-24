@@ -83,46 +83,69 @@ export function suggestCorrection(rawQuery) {
   return correctionFor(rawQuery).suggestion;
 }
 
-// Repeated review text is common. Share computations within a query only,
-// so a visitor's searches and newsletter draft are never retained here.
-function memoizeText(compute) {
-  const values = new Map();
-  return (text) => {
-    if (!values.has(text)) values.set(text, compute(text));
-    return values.get(text);
+// Index the immutable catalog once per scoring rule. Keep repeated text
+// and its trigrams only once, but preserve each product's review order
+// so the floating-point additions (and ties) remain identical.
+function createReviewScorer(bodyLength, bodyStride) {
+  const indexes = new WeakMap();
+
+  function buildIndex(products) {
+    const titles = new Map();
+    const bodies = new Map();
+    function idFor(table, text) {
+      if (!table.has(text)) table.set(text, table.size);
+      return table.get(text);
+    }
+
+    const reviews = products.map((product) => (product.reviews || []).map((review, i) => ({
+      title: idFor(titles, review.title.toLowerCase()),
+      body: i % bodyStride === 0 ? idFor(bodies, review.body.slice(0, bodyLength)) : -1,
+    })));
+    for (const product of products) {
+      rememberVocabulary(product.name.split(' '));
+      rememberVocabulary(product.tags);
+    }
+
+    const titleTexts = [...titles.keys()];
+    return {
+      reviews,
+      titleTexts,
+      titleGrams: titleTexts.map((title) => ngrams(title)),
+      bodyGrams: [...bodies.keys()].map((body) => ngrams(body)),
+    };
+  }
+
+  return (products, term) => {
+    if (!indexes.has(products)) indexes.set(products, buildIndex(products));
+    const { reviews, titleTexts, titleGrams, bodyGrams } = indexes.get(products);
+    // Search terms and email drafts stay local to this call.
+    const grams = ngrams(term);
+    const overlap = (set) => diceCoefficient(grams, set);
+    return {
+      reviews,
+      distance: titleTexts.map((title) => levenshtein(term, title)),
+      titleOverlap: titleGrams.map(overlap),
+      bodyOverlap: bodyGrams.map(overlap),
+    };
   };
 }
 
-function reviewScorer(term) {
-  const grams = ngrams(term);
-  return {
-    distance: memoizeText((title) => levenshtein(term, title)),
-    overlap: memoizeText((text) => diceCoefficient(grams, ngrams(text))),
-  };
-}
+const scorePairings = createReviewScorer(90, 1);
+const scoreSearch = createReviewScorer(80, 2);
 
 export function buildRecommendationBoard(products, draft) {
   const term = String(draft || 'clay').toLowerCase().trim() || 'clay';
-  const { distance, overlap } = reviewScorer(term);
+  const scores = scorePairings(products, term);
 
-  for (const product of products) {
-    rememberVocabulary(product.name.split(' '));
-    rememberVocabulary(product.tags);
-  }
-
-  const scored = products.map((product) => {
-    const reviews = product.reviews || [];
+  const scored = products.map((product, index) => {
     let score = 0;
 
-    const title = product.name.toLowerCase();
-    score += 12 / (1 + levenshtein(term, title));
+    score += 12 / (1 + levenshtein(term, product.name.toLowerCase()));
 
-    for (let i = 0; i < reviews.length; i += 1) {
-      const review = reviews[i];
-      const reviewTitle = review.title.toLowerCase();
-      score += 4 / (1 + distance(reviewTitle));
-      score += overlap(reviewTitle) * 10;
-      score += overlap(review.body.slice(0, 90)) * 4;
+    for (const { title, body } of scores.reviews[index]) {
+      score += 4 / (1 + scores.distance[title]);
+      score += scores.titleOverlap[title] * 10;
+      score += scores.bodyOverlap[body] * 4;
     }
 
     for (let i = 0; i < product.tags.length; i += 1) {
@@ -143,18 +166,12 @@ export function buildRecommendationBoard(products, draft) {
 export function searchCatalog(products, rawQuery) {
   const term = String(rawQuery || '').toLowerCase().trim();
   const scoringTerm = term || 'clay';
-  const { distance, overlap } = reviewScorer(scoringTerm);
-
-  for (const product of products) {
-    rememberVocabulary(product.name.split(' '));
-    rememberVocabulary(product.tags);
-  }
+  const scores = scoreSearch(products, scoringTerm);
 
   const { suggestion, corrected } = correctionFor(term);
   const searchTerms = [term, corrected].filter(Boolean);
 
-  const rows = products.map((product) => {
-    const reviews = product.reviews || [];
+  const rows = products.map((product, index) => {
     const haystack = `${product.name} ${product.shortDescription} ${product.description} ${product.tags.join(' ')} ${product.colorway}`.toLowerCase();
     let score = 0;
 
@@ -169,14 +186,10 @@ export function searchCatalog(products, rawQuery) {
 
     score += 10 / (1 + levenshtein(scoringTerm, product.name.toLowerCase()));
 
-    for (let i = 0; i < reviews.length; i += 1) {
-      const review = reviews[i];
-      const reviewTitle = review.title.toLowerCase();
-      score += overlap(reviewTitle) * 6;
-      score += 2 / (1 + distance(reviewTitle));
-      if (i % 2 === 0) {
-        score += overlap(review.body.slice(0, 80)) * 3;
-      }
+    for (const { title, body } of scores.reviews[index]) {
+      score += scores.titleOverlap[title] * 6;
+      score += 2 / (1 + scores.distance[title]);
+      if (body !== -1) score += scores.bodyOverlap[body] * 3;
     }
 
     return { product, score };

@@ -214,6 +214,7 @@ api.get('/config', (req, res) => {
 // The seed files are a snapshot for the lifetime of this server.
 const { products, reviews } = readData();
 const catalog = withReviews(products, reviews);
+export const productSlugs = products.map(({ slug }) => slug);
 
 function listProducts(category, query, sort) {
   let filtered = catalog.filter((product) => {

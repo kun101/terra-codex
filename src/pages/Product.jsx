@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useState, useTransition } from 'react';
 import { webp } from '../lib/images.js';
 import { Link, useParams } from 'react-router-dom';
 import moment from 'moment';
@@ -10,6 +10,28 @@ import { computeRelated } from '../lib/similarity.js';
 
 const PriceChart = lazy(() => import('../components/PriceChart.jsx'));
 
+const Review = memo(function Review({ review }) {
+  const date = moment(review.date);
+  return (
+    <article className="review-item" data-testid="review-item">
+      <header>
+        <h3 className="review-title">{review.title}</h3>
+        <Stars rating={review.rating} label={false} />
+      </header>
+      <p className="review-body">{review.body}</p>
+      <footer>
+        <strong>{review.author}</strong>
+        <span>{review.location}</span>
+        <span>{date.format('dddd, MMMM D, YYYY')}</span>
+        <span>{date.fromNow()}</span>
+        <span>{review.size}</span>
+        <span>used for {moment().diff(date, 'days')} days</span>
+        <span>{review.helpful} found this helpful</span>
+      </footer>
+    </article>
+  );
+});
+
 export default function Product() {
   const { slug } = useParams();
   const { catalog, addToCart } = useStore();
@@ -18,6 +40,7 @@ export default function Product() {
   const [loadError, setLoadError] = useState(null);
   const [selectedSize, setSelectedSize] = useState('S');
   const [quantity, setQuantity] = useState(1);
+  const [expanding, startExpansion] = useTransition();
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [flash, setFlash] = useState('');
 
@@ -79,16 +102,7 @@ export default function Product() {
   const sizeInfo = detail.sizes.find((size) => size.code === selectedSize) || detail.sizes[0];
   const unitPrice = detail.price + sizeInfo.priceDelta;
   const reviewRows = detail.reviews || [];
-  const reviewedAt = moment();
-  const visibleReviews = (showAllReviews ? reviewRows : reviewRows.slice(0, 5)).map((review) => {
-    const date = moment(review.date);
-    return {
-      ...review,
-      formattedDate: date.format('dddd, MMMM D, YYYY'),
-      age: date.fromNow(),
-      daysOwned: reviewedAt.diff(date, 'days'),
-    };
-  });
+  const visibleReviews = showAllReviews ? reviewRows : reviewRows.slice(0, 5);
   const historyPrices = (detail.priceHistory || []).map((point) => point.price);
   const lowPrice = historyPrices.length ? Math.min(...historyPrices) : detail.price;
   const highPrice = historyPrices.length ? Math.max(...historyPrices) : detail.price;
@@ -123,7 +137,7 @@ export default function Product() {
   };
 
   const handleShowAll = () => {
-    setShowAllReviews(true);
+    startExpansion(() => setShowAllReviews(true));
   };
 
   return (
@@ -328,27 +342,19 @@ export default function Product() {
 
           <div className="review-list">
             {visibleReviews.map((review) => (
-              <article key={review.id} className="review-item" data-testid="review-item">
-                <header>
-                  <h3 className="review-title">{review.title}</h3>
-                  <Stars rating={review.rating} label={false} />
-                </header>
-                <p className="review-body">{review.body}</p>
-                <footer>
-                  <strong>{review.author}</strong>
-                  <span>{review.location}</span>
-                  <span>{review.formattedDate}</span>
-                  <span>{review.age}</span>
-                  <span>{review.size}</span>
-                  <span>used for {review.daysOwned} days</span>
-                  <span>{review.helpful} found this helpful</span>
-                </footer>
-              </article>
+              <Review key={review.id} review={review} />
             ))}
           </div>
 
           {!showAllReviews ? (
-            <button type="button" className="btn btn-outline" data-testid="show-all-reviews" onClick={handleShowAll}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              data-testid="show-all-reviews"
+              aria-busy={expanding}
+              disabled={expanding}
+              onClick={handleShowAll}
+            >
               Show all {reviewRows.length} reviews
             </button>
           ) : (

@@ -62,6 +62,12 @@ app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   const send = compressed.get(req.path);
   res.set('Cache-Control', req.path.startsWith('/assets/') ? immutable : 'no-cache');
+  // Only known product pages have a prepared HTML response here. Let
+  // browsers start the same-origin detail fetch while the app downloads.
+  if (send && req.path.startsWith('/product/')) {
+    const slug = req.path.slice('/product/'.length);
+    res.set('Link', `</api/products/${slug}>; rel=preload; as=fetch; crossorigin`);
+  }
   if (send) return send(req, res);
   next();
 });

@@ -40,7 +40,7 @@ if (fs.existsSync(indexFile)) {
   // Only the image varies, so all product URLs share a single HTML response.
   const html = fs.readFileSync(indexFile, 'utf8');
   function withImage(image) {
-    const link = `<link rel="preload" as="image" href="/images/${image}.webp" fetchpriority="high">`;
+    const link = `<link rel="preload" as="image" type="image/avif" href="/images/${image}.avif" fetchpriority="high">`;
     return prepareResponse('text/html', html.replace('<link', link + '<link'));
   }
   compressed.set('/', withImage('hero'));

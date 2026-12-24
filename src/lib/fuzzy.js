@@ -1,4 +1,4 @@
-import _ from 'lodash';
+import { formatPrice } from './api.js';
 
 export function levenshtein(a, b) {
   if (a === b) return 0;
@@ -83,51 +83,46 @@ export function suggestCorrection(rawQuery) {
   return correctionFor(rawQuery).suggestion;
 }
 
-export function readLayout() {
-  let total = 0;
-  const nodes = document.querySelectorAll('.reveal, [data-testid="product-card"], [data-testid="carousel-slide"]');
-  nodes.forEach((node) => {
-    const rect = node.getBoundingClientRect();
-    total += rect.height + rect.width + rect.top;
-  });
-  return total;
+// Repeated review text is common. Share computations within a query only,
+// so a visitor's searches and newsletter draft are never retained here.
+function memoizeText(compute) {
+  const values = new Map();
+  return (text) => {
+    if (!values.has(text)) values.set(text, compute(text));
+    return values.get(text);
+  };
 }
 
-export function forceLayoutOfCards() {
-  const cards = document.querySelectorAll('[data-testid="product-card"]');
-  let total = 0;
-  cards.forEach((card) => {
-    total += card.getBoundingClientRect().height;
-    const image = card.querySelector('img');
-    if (image) total += image.offsetHeight + image.naturalWidth;
-  });
-  return total;
+function reviewScorer(term) {
+  const grams = ngrams(term);
+  return {
+    distance: memoizeText((title) => levenshtein(term, title)),
+    overlap: memoizeText((text) => diceCoefficient(grams, ngrams(text))),
+  };
 }
 
 export function buildRecommendationBoard(products, draft) {
-  const catalog = _.cloneDeep(products);
   const term = String(draft || 'clay').toLowerCase().trim() || 'clay';
-  const queryGrams = ngrams(term, 3);
+  const { distance, overlap } = reviewScorer(term);
 
-  for (const product of catalog) {
+  for (const product of products) {
     rememberVocabulary(product.name.split(' '));
     rememberVocabulary(product.tags);
   }
 
-  const scored = catalog.map((product) => {
+  const scored = products.map((product) => {
     const reviews = product.reviews || [];
     let score = 0;
 
     const title = product.name.toLowerCase();
     score += 12 / (1 + levenshtein(term, title));
-    score += diceCoefficient(queryGrams, ngrams(`${product.name} ${product.shortDescription} ${product.description}`, 4)) * 26;
 
     for (let i = 0; i < reviews.length; i += 1) {
       const review = reviews[i];
       const reviewTitle = review.title.toLowerCase();
-      score += 4 / (1 + levenshtein(term, reviewTitle));
-      score += diceCoefficient(queryGrams, ngrams(reviewTitle, 3)) * 10;
-      score += diceCoefficient(queryGrams, ngrams(review.body.slice(0, 90), 3)) * 4;
+      score += 4 / (1 + distance(reviewTitle));
+      score += overlap(reviewTitle) * 10;
+      score += overlap(review.body.slice(0, 90)) * 4;
     }
 
     for (let i = 0; i < product.tags.length; i += 1) {
@@ -136,24 +131,21 @@ export function buildRecommendationBoard(products, draft) {
 
     score += product.rating * 0.4;
 
-    const priceLabel = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(product.price);
+    const priceLabel = formatPrice(product.price);
 
     return { ...product, _score: score, priceLabel };
   });
-
-  readLayout();
 
   scored.sort((a, b) => b._score - a._score || a.slug.localeCompare(b.slug));
   return { pairs: scored.slice(0, 4), all: scored };
 }
 
 export function searchCatalog(products, rawQuery) {
-  const catalog = _.cloneDeep(products);
   const term = String(rawQuery || '').toLowerCase().trim();
   const scoringTerm = term || 'clay';
-  const queryGrams = ngrams(scoringTerm, 3);
+  const { distance, overlap } = reviewScorer(scoringTerm);
 
-  for (const product of catalog) {
+  for (const product of products) {
     rememberVocabulary(product.name.split(' '));
     rememberVocabulary(product.tags);
   }
@@ -161,7 +153,7 @@ export function searchCatalog(products, rawQuery) {
   const { suggestion, corrected } = correctionFor(term);
   const searchTerms = [term, corrected].filter(Boolean);
 
-  const rows = catalog.map((product) => {
+  const rows = products.map((product) => {
     const reviews = product.reviews || [];
     const haystack = `${product.name} ${product.shortDescription} ${product.description} ${product.tags.join(' ')} ${product.colorway}`.toLowerCase();
     let score = 0;
@@ -176,28 +168,22 @@ export function searchCatalog(products, rawQuery) {
     }
 
     score += 10 / (1 + levenshtein(scoringTerm, product.name.toLowerCase()));
-    score += diceCoefficient(queryGrams, ngrams(product.description, 4)) * 20;
 
     for (let i = 0; i < reviews.length; i += 1) {
       const review = reviews[i];
       const reviewTitle = review.title.toLowerCase();
-      score += diceCoefficient(queryGrams, ngrams(reviewTitle, 3)) * 6;
-      score += 2 / (1 + levenshtein(scoringTerm, reviewTitle));
+      score += overlap(reviewTitle) * 6;
+      score += 2 / (1 + distance(reviewTitle));
       if (i % 2 === 0) {
-        score += diceCoefficient(queryGrams, ngrams(review.body.slice(0, 80), 3)) * 3;
+        score += overlap(review.body.slice(0, 80)) * 3;
       }
     }
 
-    const priceLabel = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(product.price);
-    const ratingLabel = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(product.rating);
-
-    return { ...product, _score: score, priceLabel, ratingLabel };
+    return { product, score };
   });
 
-  forceLayoutOfCards();
+  const filtered = term ? rows.filter((row) => row.score >= 14) : rows;
+  filtered.sort((a, b) => b.score - a.score || a.product.slug.localeCompare(b.product.slug));
 
-  const filtered = term ? rows.filter((row) => row._score >= 14) : rows;
-  filtered.sort((a, b) => b._score - a._score || a.slug.localeCompare(b.slug));
-
-  return { rows: filtered, suggestion };
+  return { rows: filtered.map((row) => row.product), suggestion };
 }

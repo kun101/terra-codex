@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard.jsx';
 import { useStore } from '../context/StoreContext.jsx';
@@ -26,7 +26,12 @@ export default function Shop() {
     }
   }, [params]);
 
-  const { rows, suggestion } = searchCatalog(catalog, query);
+  // Rating ties depend on relevance order even with a blank query.
+  const rank = sort === 'rating' || Boolean(query.trim());
+  const { rows, suggestion } = useMemo(
+    () => rank ? searchCatalog(catalog, query) : { rows: catalog, suggestion: '' },
+    [catalog, query, rank],
+  );
 
   let visible = category === 'all' ? rows : rows.filter((product) => product.category === category);
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Chart from 'chart.js/auto';
 import moment from 'moment';
@@ -19,7 +19,6 @@ export default function Product() {
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [flash, setFlash] = useState('');
   const canvasRef = useRef(null);
-  const chartRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -53,96 +52,64 @@ export default function Product() {
     const prices = history.map((point) => point.price);
     const demand = history.map((point) => point.demand);
 
-    if (!chartRef.current) {
-      chartRef.current = new Chart(canvasRef.current, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Price (USD)',
-              data: prices,
-              borderColor: '#b4552d',
-              backgroundColor: 'rgba(180, 85, 45, 0.12)',
-              fill: true,
-              tension: 0.35,
-              pointRadius: 2,
-              borderWidth: 2,
-              yAxisID: 'y',
-            },
-            {
-              label: 'Demand index',
-              data: demand,
-              borderColor: '#7d8a6d',
-              borderDash: [5, 4],
-              tension: 0.35,
-              pointRadius: 0,
-              borderWidth: 2,
-              yAxisID: 'y1',
-            },
-          ],
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
-            tooltip: { backgroundColor: '#2f2a25', padding: 10 },
+    const chart = new Chart(canvasRef.current, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Price (USD)',
+            data: prices,
+            borderColor: '#b4552d',
+            backgroundColor: 'rgba(180, 85, 45, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 2,
+            borderWidth: 2,
+            yAxisID: 'y',
           },
-          scales: {
-            x: { grid: { display: false }, ticks: { color: '#7b6f63' } },
-            y: {
-              beginAtZero: false,
-              ticks: { color: '#7b6f63', callback: (value) => `$${value}` },
-              grid: { color: 'rgba(123, 111, 99, 0.14)' },
-            },
-            y1: {
-              position: 'right',
-              beginAtZero: true,
-              max: 100,
-              ticks: { color: '#7b6f63' },
-              grid: { display: false },
-            },
+          {
+            label: 'Demand index',
+            data: demand,
+            borderColor: '#7d8a6d',
+            borderDash: [5, 4],
+            tension: 0.35,
+            pointRadius: 0,
+            borderWidth: 2,
+            yAxisID: 'y1',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
+          tooltip: { backgroundColor: '#2f2a25', padding: 10 },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#7b6f63' } },
+          y: {
+            beginAtZero: false,
+            ticks: { color: '#7b6f63', callback: (value) => `$${value}` },
+            grid: { color: 'rgba(123, 111, 99, 0.14)' },
+          },
+          y1: {
+            position: 'right',
+            beginAtZero: true,
+            max: 100,
+            ticks: { color: '#7b6f63' },
+            grid: { display: false },
           },
         },
-      });
-    } else {
-      chartRef.current.data.labels = labels;
-      chartRef.current.data.datasets[0].data = prices;
-      chartRef.current.data.datasets[1].data = demand;
-      chartRef.current.update();
-    }
-    return undefined;
-  });
-
-  useEffect(
-    () => () => {
-      if (chartRef.current) {
-        chartRef.current.destroy();
-        chartRef.current = null;
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (!showAllReviews) return;
-    document.querySelectorAll('[data-testid="review-item"]').forEach((node) => {
-      void node.offsetHeight;
+      },
     });
-  });
+    return () => chart.destroy();
+  }, [detail]);
 
-  const reviewedAt = moment();
-  const reviewRows = (detail?.reviews || []).map((review) => ({
-    ...review,
-    formattedDate: moment(review.date).format('dddd, MMMM D, YYYY'),
-    age: moment(review.date).fromNow(),
-    daysOwned: reviewedAt.diff(moment(review.date), 'days'),
-  }));
-
-  const computedRelated = detail ? computeRelated(catalog, detail) : [];
+  const computedRelated = useMemo(() => computeRelated(catalog, detail), [catalog, detail]);
   const related = computedRelated.length
     ? computedRelated
     : (detail?.related || []).map((item) => ({ categoryLabel: 'Stoneware', ...item }));
@@ -174,27 +141,28 @@ export default function Product() {
 
   const sizeInfo = detail.sizes.find((size) => size.code === selectedSize) || detail.sizes[0];
   const unitPrice = detail.price + sizeInfo.priceDelta;
-  const visibleReviews = showAllReviews ? reviewRows : reviewRows.slice(0, 5);
+  const reviewRows = detail.reviews || [];
+  const reviewedAt = moment();
+  const visibleReviews = (showAllReviews ? reviewRows : reviewRows.slice(0, 5)).map((review) => {
+    const date = moment(review.date);
+    return {
+      ...review,
+      formattedDate: date.format('dddd, MMMM D, YYYY'),
+      age: date.fromNow(),
+      daysOwned: reviewedAt.diff(date, 'days'),
+    };
+  });
   const historyPrices = (detail.priceHistory || []).map((point) => point.price);
   const lowPrice = historyPrices.length ? Math.min(...historyPrices) : detail.price;
   const highPrice = historyPrices.length ? Math.max(...historyPrices) : detail.price;
 
   const handleSize = (code) => {
-    document.querySelectorAll('.size-option').forEach((node) => {
-      void node.offsetHeight;
-    });
     setSelectedSize(code);
     const nextSize = detail.sizes.find((size) => size.code === code);
     setFlash(nextSize ? `${nextSize.label} selected — ready to add.` : '');
   };
 
   const handleAddToCart = () => {
-    const media = document.querySelector('.product-main-image');
-    if (media) void media.getBoundingClientRect();
-    document.querySelectorAll('[data-testid="review-item"]').forEach((node) => {
-      void node.offsetHeight;
-    });
-
     addToCart({
       id: `${detail.slug}-${selectedSize}`,
       slug: detail.slug,
@@ -218,12 +186,6 @@ export default function Product() {
   };
 
   const handleShowAll = () => {
-    let measured = 0;
-    document.querySelectorAll('[data-testid="review-item"]').forEach((node) => {
-      measured += node.offsetHeight;
-    });
-    const firstReview = document.querySelector('[data-testid="review-item"]');
-    if (firstReview) measured += firstReview.getBoundingClientRect().top;
     setShowAllReviews(true);
   };
 

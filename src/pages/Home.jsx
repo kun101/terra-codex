@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard.jsx';
 import Stars from '../components/Stars.jsx';
@@ -31,7 +31,7 @@ export default function Home() {
     };
   }, []);
 
-  const board = buildRecommendationBoard(catalog, emailDraft);
+  const board = useMemo(() => buildRecommendationBoard(catalog, emailDraft), [catalog, emailDraft]);
 
   const featured = catalog
     .filter((product) => product.featured)
@@ -70,13 +70,11 @@ export default function Home() {
 
   const goNext = () => {
     if (!slides.length) return;
-    document.querySelectorAll('[data-testid="carousel-slide"]').forEach((node) => node.getBoundingClientRect());
     setCarouselIndex((safeIndex + 1) % slides.length);
   };
 
   const goPrev = () => {
     if (!slides.length) return;
-    document.querySelectorAll('[data-testid="carousel-slide"]').forEach((node) => node.getBoundingClientRect());
     setCarouselIndex((safeIndex - 1 + slides.length) % slides.length);
   };
 

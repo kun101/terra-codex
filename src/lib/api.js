@@ -33,6 +33,9 @@ export async function apiPost(path, body) {
   return response.json();
 }
 
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
 export function formatPrice(value, currency = 'USD') {
+  if (currency === 'USD') return usd.format(value);
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
 }

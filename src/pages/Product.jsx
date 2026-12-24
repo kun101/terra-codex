@@ -2,6 +2,7 @@ import { lazy, memo, Suspense, useEffect, useMemo, useState, useTransition } fro
 import { webp } from '../lib/images.js';
 import { Link, useParams } from 'react-router-dom';
 import moment from 'moment';
+import StudioImage from '../components/StudioImage.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import Stars from '../components/Stars.jsx';
 import { useStore } from '../context/StoreContext.jsx';
@@ -154,7 +155,7 @@ export default function Product() {
         </nav>
 
         <div className="studio-note">
-          <img className="studio-note-image" fetchPriority="high" srcSet={webp('/images/collection-header.png')} src="/images/collection-header.png" alt="" />
+          <StudioImage className="studio-note-image" fetchPriority="high" src="/images/collection-header.png" alt="" />
           <div className="studio-note-scrim" aria-hidden="true" />
           <div className="container studio-note-copy">
             <p className="eyebrow">Small batch · Mendocino Coast</p>
@@ -186,7 +187,7 @@ export default function Product() {
                 <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
               </div>
               <div className="thumb">
-                <img srcSet={webp('/images/room-preview.png')} src="/images/room-preview.png" alt="" loading="lazy" />
+                <StudioImage src="/images/room-preview.png" alt="" loading="lazy" />
               </div>
               <div className="thumb">
                 <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
@@ -317,10 +318,10 @@ export default function Product() {
               Room preview shows the piece at {detail.attributes.heightCm} cm tall next to a 42 cm vessel.
             </p>
           </div>
-          <img
+          <StudioImage
             className="room-preview"
             data-testid="room-preview"
-            srcSet={webp('/images/room-preview.png')} src="/images/room-preview.png"
+            src="/images/room-preview.png"
             alt={`${detail.name} shown at scale in a studio room`}
             loading="lazy"
           />

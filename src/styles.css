@@ -52,6 +52,14 @@ a {
   text-decoration: none;
 }
 
+.studio-picture source {
+  display: none;
+}
+
+.studio-picture {
+  display: contents;
+}
+
 img {
   max-width: 100%;
 }

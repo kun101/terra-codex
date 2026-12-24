@@ -1,4 +1,4 @@
-@import url("/fonts/fonts.css");
+@import "./fonts.css";
 
 :root {
   --ink: #29221c;

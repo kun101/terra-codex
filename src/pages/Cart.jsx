@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../context/StoreContext.jsx';
+import { webp } from '../lib/images.js';
 import { formatPrice } from '../lib/api.js';
 
 export default function Cart() {
@@ -104,7 +105,12 @@ export default function Cart() {
               {cart.map((item) => (
                 <article className="cart-line" data-testid="cart-item" data-slug={item.slug} key={item.id}>
                   <div className="cart-line-media">
-                    <img src={item.image} alt={item.name} loading="lazy" />
+                    <img
+                      srcSet={item.image === `/images/products/${item.slug}.png` ? webp(item.image, '-card') : undefined}
+                      src={item.image}
+                      alt={item.name}
+                      loading="lazy"
+                    />
                   </div>
                   <div className="cart-line-info">
                     <Link to={`/product/${item.slug}`} className="cart-line-title">

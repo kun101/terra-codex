@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { prepareResponse } from './response.js';
-import { api } from './api.js';
+import { api, productSlugs } from './api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -36,6 +36,18 @@ const types = new Map([
   ['.css', 'text/css'],
 ]);
 if (fs.existsSync(indexFile)) {
+  // Let the preload scanner discover the primary image before React runs.
+  // Only the image varies, so all product URLs share a single HTML response.
+  const html = fs.readFileSync(indexFile, 'utf8');
+  function withImage(image) {
+    const link = `<link rel="preload" as="image" href="/images/${image}.webp" fetchpriority="high">`;
+    return prepareResponse('text/html', html.replace('<link', link + '<link'));
+  }
+  compressed.set('/', withImage('hero'));
+  const collection = withImage('collection-header');
+  compressed.set('/shop', collection);
+  for (const slug of productSlugs) compressed.set('/product/' + slug, collection);
+
   for (const file of fs.readdirSync(DIST, { recursive: true })) {
     const type = types.get(path.extname(file));
     if (!type) continue;
@@ -48,7 +60,7 @@ if (fs.existsSync(indexFile)) {
 
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-  const send = compressed.get(req.path === '/' ? '/index.html' : req.path);
+  const send = compressed.get(req.path);
   res.set('Cache-Control', req.path.startsWith('/assets/') ? immutable : 'no-cache');
   if (send) return send(req, res);
   next();

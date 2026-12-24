@@ -6,11 +6,14 @@ import Negotiator from 'negotiator';
 // without compression and negotiate the same representation for HEAD.
 export function prepareResponse(type, data) {
   const identity = Buffer.from(data);
+  // Spend extra compression time once at startup on large payloads such
+  // as the catalog and JS bundles. Keep per-route HTML inexpensive.
+  const quality = identity.length >= 64 * 1024 ? 10 : identity.length > 32768 ? 8 : 5;
   const variants = {
     identity,
     gzip: gzipSync(identity),
     br: brotliCompressSync(identity, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: identity.length > 32768 ? 8 : 5 },
+      params: { [constants.BROTLI_PARAM_QUALITY]: quality },
     }),
   };
   const tags = {};

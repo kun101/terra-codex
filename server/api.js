@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prepareResponse } from './response.js';
 import { Router } from 'express';
 
 const DATA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
@@ -210,13 +211,12 @@ api.get('/config', (req, res) => {
   });
 });
 
-api.get('/products', (req, res) => {
-  const { products, reviews } = readData();
-  const category = normalizeQuery(req.query.category);
-  const query = normalizeQuery(req.query.q);
-  const sort = String(req.query.sort || 'featured');
+// The seed files are a snapshot for the lifetime of this server.
+const { products, reviews } = readData();
+const catalog = withReviews(products, reviews);
 
-  let filtered = products.filter((product) => {
+function listProducts(category, query, sort) {
+  let filtered = catalog.filter((product) => {
     if (category && category !== 'all' && product.category !== category) return false;
     return matchesQuery(product, query);
   });
@@ -238,26 +238,42 @@ api.get('/products', (req, res) => {
       );
   }
 
-  res.json({ products: withReviews(filtered, reviews), total: filtered.length });
+  return { products: filtered, total: filtered.length };
+}
+
+function prepareJson(value) {
+  return prepareResponse('application/json; charset=utf-8', JSON.stringify(value));
+}
+
+const sendCatalog = prepareJson(listProducts('', '', 'featured'));
+const details = new Map();
+for (const product of catalog) {
+  details.set(product.slug, prepareJson({
+    ...product,
+    reviews: product.reviews.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    related: buildRelated(product, products),
+    priceHistory: buildPriceHistory(product),
+  }));
+}
+
+api.get('/products', (req, res) => {
+  const params = req.query;
+  const category = normalizeQuery(params.category);
+  const query = normalizeQuery(params.q);
+  const sort = String(params.sort || 'featured');
+  if ((!category || category === 'all') && !query && sort === 'featured') {
+    return sendCatalog(req, res);
+  }
+  // Avoid retaining arbitrary user searches in the cache.
+  res.json(listProducts(category, query, sort));
 });
 
 api.get('/products/:slug', (req, res) => {
-  const { products, reviews } = readData();
-  const product = products.find((item) => item.slug === req.params.slug);
-  if (!product) {
-    res.status(404).json({ error: 'Product not found', slug: req.params.slug });
-    return;
+  const sendDetail = details.get(req.params.slug);
+  if (!sendDetail) {
+    return res.status(404).json({ error: 'Product not found', slug: req.params.slug });
   }
-  const productReviews = reviews
-    .filter((review) => review.productSlug === product.slug)
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-
-  res.json({
-    ...product,
-    reviews: productReviews,
-    related: buildRelated(product, products),
-    priceHistory: buildPriceHistory(product),
-  });
+  sendDetail(req, res);
 });
 
 api.get('/testimonials', (req, res) => {

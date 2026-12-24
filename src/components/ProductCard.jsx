@@ -1,3 +1,4 @@
+import { webp } from '../lib/images.js';
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../lib/api.js';
@@ -14,6 +15,9 @@ function ProductCard({ product, loading = 'lazy' }) {
       <div className="product-card-media">
         <img
           data-testid="product-image"
+          width="640"
+          height="640"
+          srcSet={webp(product.image, '-card')}
           src={product.image}
           alt={product.name}
           loading={loading}

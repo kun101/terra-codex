@@ -10,7 +10,7 @@ import NotFound from './pages/NotFound.jsx';
 import Product from './pages/Product.jsx';
 import Shop from './pages/Shop.jsx';
 
-export default function App() {
+export default function App({ preview }) {
   return (
     <StoreProvider>
       <ScrollToTop />
@@ -20,7 +20,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
-          <Route path="/product/:slug" element={<Product />} />
+          <Route path="/product/:slug" element={<Product preview={preview} />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

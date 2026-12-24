@@ -21,16 +21,17 @@ const trimBootstrap = {
   },
 };
 
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   css: { postcss: { plugins: [trimBootstrap] } },
   plugins: [react()],
   build: {
-    outDir: 'dist',
+    outDir: isSsrBuild ? 'node_modules/.vite/prerender' : 'dist',
+    copyPublicDir: !isSsrBuild,
     sourcemap: false,
     assetsInlineLimit: 0,
     rollupOptions: {
       output: {
-        entryFileNames: 'assets/[name]-[hash].js',
+        entryFileNames: isSsrBuild ? 'render.mjs' : 'assets/[name]-[hash].js',
         chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },
@@ -42,4 +43,4 @@ export default defineConfig({
       '/api': 'http://localhost:3000',
     },
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { webp } from '../lib/images.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ProductCard from '../components/ProductCard.jsx';
@@ -57,6 +58,8 @@ export default function Shop() {
       <section className="collection-banner">
         <img
           className="collection-banner-image"
+          fetchPriority="high"
+          srcSet={webp(config?.collectionImage || '/images/collection-header.png')}
           src={config?.collectionImage || '/images/collection-header.png'}
           alt="Four stoneware vessels arranged on a studio plinth"
         />

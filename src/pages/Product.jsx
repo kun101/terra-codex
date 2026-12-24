@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import Chart from 'chart.js/auto';
 import moment from 'moment';
 import ProductCard from '../components/ProductCard.jsx';
 import Stars from '../components/Stars.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import { apiGet, formatPrice } from '../lib/api.js';
 import { computeRelated } from '../lib/similarity.js';
+
+const PriceChart = lazy(() => import('../components/PriceChart.jsx'));
 
 export default function Product() {
   const { slug } = useParams();
@@ -18,7 +19,6 @@ export default function Product() {
   const [quantity, setQuantity] = useState(1);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [flash, setFlash] = useState('');
-  const canvasRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -44,70 +44,6 @@ export default function Product() {
       active = false;
     };
   }, [slug]);
-
-  useEffect(() => {
-    if (!detail || !canvasRef.current) return undefined;
-    const history = detail.priceHistory || [];
-    const labels = history.map((point) => point.label);
-    const prices = history.map((point) => point.price);
-    const demand = history.map((point) => point.demand);
-
-    const chart = new Chart(canvasRef.current, {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [
-          {
-            label: 'Price (USD)',
-            data: prices,
-            borderColor: '#b4552d',
-            backgroundColor: 'rgba(180, 85, 45, 0.12)',
-            fill: true,
-            tension: 0.35,
-            pointRadius: 2,
-            borderWidth: 2,
-            yAxisID: 'y',
-          },
-          {
-            label: 'Demand index',
-            data: demand,
-            borderColor: '#7d8a6d',
-            borderDash: [5, 4],
-            tension: 0.35,
-            pointRadius: 0,
-            borderWidth: 2,
-            yAxisID: 'y1',
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } },
-          tooltip: { backgroundColor: '#2f2a25', padding: 10 },
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#7b6f63' } },
-          y: {
-            beginAtZero: false,
-            ticks: { color: '#7b6f63', callback: (value) => `$${value}` },
-            grid: { color: 'rgba(123, 111, 99, 0.14)' },
-          },
-          y1: {
-            position: 'right',
-            beginAtZero: true,
-            max: 100,
-            ticks: { color: '#7b6f63' },
-            grid: { display: false },
-          },
-        },
-      },
-    });
-    return () => chart.destroy();
-  }, [detail]);
 
   const computedRelated = useMemo(() => computeRelated(catalog, detail), [catalog, detail]);
   const related = computedRelated.length
@@ -347,7 +283,9 @@ export default function Product() {
             </p>
           </div>
           <div className="chart-card" data-testid="price-chart">
-            <canvas ref={canvasRef} height="280" />
+            <Suspense fallback={<canvas height="280" />}>
+              <PriceChart history={detail.priceHistory} />
+            </Suspense>
           </div>
         </section>
 

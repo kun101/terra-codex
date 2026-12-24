@@ -11,7 +11,67 @@ import { computeRelated } from '../lib/similarity.js';
 const PriceChart = lazy(() => import('../components/PriceChart.jsx'));
 const ProductReviews = lazy(() => import('../components/ProductReviews.jsx'));
 
-export default function Product() {
+function ProductIntro({ detail }) {
+  return (
+    <>
+      <nav className="breadcrumbs" aria-label="Breadcrumb">
+        <Link to="/">Home</Link>
+        <span>/</span>
+        <Link to="/shop">Shop</Link>
+        <span>/</span>
+        <Link to={`/shop?category=${detail.category}`}>{detail.categoryLabel}</Link>
+        <span>/</span>
+        <span aria-current="page">{detail.name}</span>
+      </nav>
+
+      <div className="studio-note">
+        <StudioImage className="studio-note-image" fetchPriority="high" src="/images/collection-header.png" alt="" />
+        <div className="studio-note-scrim" aria-hidden="true" />
+        <div className="container studio-note-copy">
+          <p className="eyebrow">Small batch · Mendocino Coast</p>
+          <p className="studio-note-title">
+            A quiet object, thrown slowly, trimmed by hand, and fired twice in the coastal studio kiln.
+          </p>
+          <p className="studio-note-lede">
+            Each piece is weighed, trimmed, and signed at the wheel. No two are identical, and that is the point.
+          </p>
+          <p className="studio-note-meta">
+            {detail.materials.clay} · {detail.materials.glaze} · {detail.materials.finish}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ProductGallery({ detail }) {
+  return (
+    <div className="product-visual">
+      <div className="product-media">
+        <img
+          className="product-main-image"
+          data-testid="product-image"
+          srcSet={webp(detail.image)}
+          src={detail.image}
+          alt={detail.name}
+        />
+      </div>
+      <div className="product-thumbs" aria-hidden="true">
+        <div className="thumb active">
+          <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
+        </div>
+        <div className="thumb">
+          <StudioImage src="/images/room-preview.png" alt="" loading="lazy" />
+        </div>
+        <div className="thumb">
+          <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Product({ preview }) {
   const { slug } = useParams();
   const { catalog, addToCart } = useStore();
   const [detail, setDetail] = useState(null);
@@ -67,6 +127,19 @@ export default function Product() {
   }
 
   if (loadStatus === 'loading' || !detail) {
+    // Keep the prerendered images in place while the live detail loads.
+    if (preview?.slug === slug) {
+      return (
+        <div className="product-page">
+          <div className="container">
+            <ProductIntro detail={preview} />
+            <div className="product-layout">
+              <ProductGallery detail={preview} />
+            </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="container product-loading">
         <p className="eyebrow">Terra &amp; Kiln</p>
@@ -113,56 +186,9 @@ export default function Product() {
   return (
     <div className="product-page">
       <div className="container">
-        <nav className="breadcrumbs" aria-label="Breadcrumb">
-          <Link to="/">Home</Link>
-          <span>/</span>
-          <Link to="/shop">Shop</Link>
-          <span>/</span>
-          <Link to={`/shop?category=${detail.category}`}>{detail.categoryLabel}</Link>
-          <span>/</span>
-          <span aria-current="page">{detail.name}</span>
-        </nav>
-
-        <div className="studio-note">
-          <StudioImage className="studio-note-image" fetchPriority="high" src="/images/collection-header.png" alt="" />
-          <div className="studio-note-scrim" aria-hidden="true" />
-          <div className="container studio-note-copy">
-            <p className="eyebrow">Small batch · Mendocino Coast</p>
-            <p className="studio-note-title">
-              A quiet object, thrown slowly, trimmed by hand, and fired twice in the coastal studio kiln.
-            </p>
-            <p className="studio-note-lede">
-              Each piece is weighed, trimmed, and signed at the wheel. No two are identical, and that is the point.
-            </p>
-            <p className="studio-note-meta">
-              {detail.materials.clay} · {detail.materials.glaze} · {detail.materials.finish}
-            </p>
-          </div>
-        </div>
-
+        <ProductIntro detail={detail} />
         <div className="product-layout">
-          <div className="product-visual">
-            <div className="product-media">
-              <img
-                className="product-main-image"
-                data-testid="product-image"
-                srcSet={webp(detail.image)}
-                src={detail.image}
-                alt={detail.name}
-              />
-            </div>
-            <div className="product-thumbs" aria-hidden="true">
-              <div className="thumb active">
-                <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
-              </div>
-              <div className="thumb">
-                <StudioImage src="/images/room-preview.png" alt="" loading="lazy" />
-              </div>
-              <div className="thumb">
-                <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
-              </div>
-            </div>
-          </div>
+          <ProductGallery detail={detail} />
 
           <div className="product-info">
             <p className="eyebrow">

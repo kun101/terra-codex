@@ -9,7 +9,8 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "vite build && node scripts/images.mjs",
+    "build": "vite build && npm run prerender && node scripts/images.mjs",
+    "prerender": "vite build --ssr scripts/prerender.jsx && node node_modules/.vite/prerender/render.mjs",
     "start": "node server/index.js",
     "test": "playwright test",
     "perf": "node scripts/perf.mjs",

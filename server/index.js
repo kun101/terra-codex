@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { prepareResponse } from './response.js';
-import { api, productSlugs } from './api.js';
+import { api } from './api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -36,17 +36,14 @@ const types = new Map([
   ['.css', 'text/css'],
 ]);
 if (fs.existsSync(indexFile)) {
-  // Let the preload scanner discover the primary image before React runs.
-  // Only the image varies, so all product URLs share a single HTML response.
   const html = fs.readFileSync(indexFile, 'utf8');
-  function withImage(image) {
+  const pages = JSON.parse(fs.readFileSync(path.join(DIST, '.pages.json'), 'utf8'));
+  for (const [route, markup] of Object.entries(pages)) {
+    const image = route === '/' ? 'hero' : 'collection-header';
     const link = `<link rel="preload" as="image" type="image/avif" href="/images/${image}.avif" fetchpriority="high">`;
-    return prepareResponse('text/html', html.replace('<link', link + '<link'));
+    const page = html.replace('<link', link + '<link').replace('<div id="root"></div>', () => markup);
+    compressed.set(route, prepareResponse('text/html', page));
   }
-  compressed.set('/', withImage('hero'));
-  const collection = withImage('collection-header');
-  compressed.set('/shop', collection);
-  for (const slug of productSlugs) compressed.set('/product/' + slug, collection);
 
   for (const file of fs.readdirSync(DIST, { recursive: true })) {
     const type = types.get(path.extname(file));

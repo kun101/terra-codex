@@ -21,9 +21,28 @@ const trimBootstrap = {
   },
 };
 
+// The storefront has a single small, shared stylesheet with root-relative
+// font URLs. Send it with the HTML so first paint needs no CSS round trip.
+const inlineEntryCss = {
+  name: 'inline-entry-css',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      return html.replace(/<link rel="stylesheet" crossorigin href="\/([^"]+\.css)">/g, (tag, file) => {
+        const asset = bundle?.[file];
+        if (asset?.type !== 'asset') return tag;
+        const css = Buffer.from(asset.source).toString('utf8');
+        if (/<\/style/i.test(css)) return tag;
+        return `<style>${css}</style>`;
+      });
+    },
+  },
+};
+
 export default defineConfig(({ isSsrBuild }) => ({
   css: { postcss: { plugins: [trimBootstrap] } },
-  plugins: [react()],
+  plugins: [react(), inlineEntryCss],
   build: {
     outDir: isSsrBuild ? 'node_modules/.vite/prerender' : 'dist',
     copyPublicDir: !isSsrBuild,

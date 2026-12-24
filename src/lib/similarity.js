@@ -12,7 +12,11 @@ export function cosineSimilarity(a, b) {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
-export function attributeVector(product) {
+// Keep vectors only while their immutable catalog objects are in use.
+const vectors = new WeakMap();
+
+export function attributeVector(product, tokens = new Map()) {
+  if (vectors.has(product)) return vectors.get(product);
   const vector = new Map();
   const add = (token, weight) => {
     if (!token) return;
@@ -25,22 +29,35 @@ export function attributeVector(product) {
   add(`glaze:${product.materials?.glaze}`, 0.7);
   add(`finish:${product.materials?.finish}`, 0.4);
 
-  for (const review of product.reviews || []) {
-    const words = `${review.title} ${review.body.slice(0, 70)}`.toLowerCase().split(/[^a-z]+/);
-    for (const word of words) {
-      if (word.length > 4) add(`word:${word}`, 0.04);
+  // Title and body are separated by whitespace. Tokenizing them
+  // independently lets repeated text share work without changing order.
+  const addWords = (text) => {
+    let words = tokens.get(text);
+    if (!words) {
+      words = text.toLowerCase()
+        .split(/[^a-z]+/)
+        .filter((word) => word.length > 4)
+        .map((word) => `word:${word}`);
+      tokens.set(text, words);
     }
+    for (const word of words) add(word, 0.04);
+  };
+  for (const review of product.reviews || []) {
+    addWords(review.title);
+    addWords(review.body.slice(0, 70));
   }
 
+  vectors.set(product, vector);
   return vector;
 }
 
 export function computeRelated(catalog, product) {
-  if (!product) return [];
-  const base = attributeVector(product);
+  if (!product || !catalog.length) return [];
+  const tokens = new Map();
+  const base = attributeVector(product, tokens);
   return catalog
     .filter((item) => item.slug !== product.slug)
-    .map((item) => ({ item, score: cosineSimilarity(base, attributeVector(item)) }))
+    .map((item) => ({ item, score: cosineSimilarity(base, attributeVector(item, tokens)) }))
     .sort((a, b) => b.score - a.score || a.item.slug.localeCompare(b.item.slug))
     .slice(0, 4)
     .map((entry) => entry.item);

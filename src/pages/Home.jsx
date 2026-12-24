@@ -1,3 +1,4 @@
+import { webp } from '../lib/images.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard.jsx';
@@ -83,6 +84,8 @@ export default function Home() {
       <section className="hero" data-testid="hero">
         <img
           className="hero-image"
+          fetchPriority="high"
+          srcSet={webp(config?.heroImage || '/images/hero.png')}
           src={config?.heroImage || '/images/hero.png'}
           alt="A row of hand-thrown stoneware vessels on a studio shelf"
         />
@@ -136,7 +139,7 @@ export default function Home() {
                 slides.map((slide) => (
                   <article className="carousel-slide" data-testid="carousel-slide" key={slide.slug}>
                     <div className="carousel-slide-media">
-                      <img src={slide.image} alt={slide.name} />
+                      <img loading="lazy" srcSet={webp(slide.image)} src={slide.image} alt={slide.name} />
                     </div>
                     <div className="carousel-copy">
                       <p className="eyebrow">{slide.badge}</p>

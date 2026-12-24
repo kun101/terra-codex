@@ -544,6 +544,7 @@ button {
 }
 
 .product-card-media img {
+  height: auto;
   width: 100%;
   display: block;
   transition: transform 0.6s ease;

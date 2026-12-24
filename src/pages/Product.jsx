@@ -1,3 +1,4 @@
+import { webp } from '../lib/images.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Chart from 'chart.js/auto';
@@ -203,7 +204,7 @@ export default function Product() {
         </nav>
 
         <div className="studio-note">
-          <img className="studio-note-image" src="/images/collection-header.png" alt="" />
+          <img className="studio-note-image" fetchPriority="high" srcSet={webp('/images/collection-header.png')} src="/images/collection-header.png" alt="" />
           <div className="studio-note-scrim" aria-hidden="true" />
           <div className="container studio-note-copy">
             <p className="eyebrow">Small batch · Mendocino Coast</p>
@@ -225,19 +226,20 @@ export default function Product() {
               <img
                 className="product-main-image"
                 data-testid="product-image"
+                srcSet={webp(detail.image)}
                 src={detail.image}
                 alt={detail.name}
               />
             </div>
             <div className="product-thumbs" aria-hidden="true">
               <div className="thumb active">
-                <img src={detail.image} alt="" loading="lazy" />
+                <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
               </div>
               <div className="thumb">
-                <img src="/images/room-preview.png" alt="" loading="lazy" />
+                <img srcSet={webp('/images/room-preview.png')} src="/images/room-preview.png" alt="" loading="lazy" />
               </div>
               <div className="thumb">
-                <img src={detail.image} alt="" loading="lazy" />
+                <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
               </div>
             </div>
           </div>
@@ -366,7 +368,7 @@ export default function Product() {
           <img
             className="room-preview"
             data-testid="room-preview"
-            src="/images/room-preview.png"
+            srcSet={webp('/images/room-preview.png')} src="/images/room-preview.png"
             alt={`${detail.name} shown at scale in a studio room`}
             loading="lazy"
           />

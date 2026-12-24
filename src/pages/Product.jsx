@@ -1,7 +1,6 @@
-import { lazy, memo, Suspense, useEffect, useMemo, useState, useTransition } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { webp } from '../lib/images.js';
 import { Link, useParams } from 'react-router-dom';
-import moment from 'moment';
 import StudioImage from '../components/StudioImage.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import Stars from '../components/Stars.jsx';
@@ -10,28 +9,7 @@ import { apiGet, formatPrice } from '../lib/api.js';
 import { computeRelated } from '../lib/similarity.js';
 
 const PriceChart = lazy(() => import('../components/PriceChart.jsx'));
-
-const Review = memo(function Review({ review }) {
-  const date = moment(review.date);
-  return (
-    <article className="review-item" data-testid="review-item">
-      <header>
-        <h3 className="review-title">{review.title}</h3>
-        <Stars rating={review.rating} label={false} />
-      </header>
-      <p className="review-body">{review.body}</p>
-      <footer>
-        <strong>{review.author}</strong>
-        <span>{review.location}</span>
-        <span>{date.format('dddd, MMMM D, YYYY')}</span>
-        <span>{date.fromNow()}</span>
-        <span>{review.size}</span>
-        <span>used for {moment().diff(date, 'days')} days</span>
-        <span>{review.helpful} found this helpful</span>
-      </footer>
-    </article>
-  );
-});
+const ProductReviews = lazy(() => import('../components/ProductReviews.jsx'));
 
 export default function Product() {
   const { slug } = useParams();
@@ -41,8 +19,6 @@ export default function Product() {
   const [loadError, setLoadError] = useState(null);
   const [selectedSize, setSelectedSize] = useState('S');
   const [quantity, setQuantity] = useState(1);
-  const [expanding, startExpansion] = useTransition();
-  const [showAllReviews, setShowAllReviews] = useState(false);
   const [flash, setFlash] = useState('');
 
   useEffect(() => {
@@ -51,7 +27,6 @@ export default function Product() {
     setDetail(null);
     setSelectedSize('S');
     setQuantity(1);
-    setShowAllReviews(false);
     setFlash('');
     window.scrollTo(0, 0);
     apiGet(`/api/products/${slug}`)
@@ -102,8 +77,6 @@ export default function Product() {
 
   const sizeInfo = detail.sizes.find((size) => size.code === selectedSize) || detail.sizes[0];
   const unitPrice = detail.price + sizeInfo.priceDelta;
-  const reviewRows = detail.reviews || [];
-  const visibleReviews = showAllReviews ? reviewRows : reviewRows.slice(0, 5);
   const historyPrices = (detail.priceHistory || []).map((point) => point.price);
   const lowPrice = historyPrices.length ? Math.min(...historyPrices) : detail.price;
   const highPrice = historyPrices.length ? Math.max(...historyPrices) : detail.price;
@@ -135,10 +108,6 @@ export default function Product() {
       });
     }
     setFlash(`Added ${quantity} × ${detail.name} (${selectedSize}) to your basket.`);
-  };
-
-  const handleShowAll = () => {
-    startExpansion(() => setShowAllReviews(true));
   };
 
   return (
@@ -327,41 +296,9 @@ export default function Product() {
           />
         </section>
 
-        <section className="reviews-section">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Studio notes from owners</p>
-              <h2>
-                Reviews <span className="review-total">({reviewRows.length})</span>
-              </h2>
-            </div>
-            <div className="review-summary">
-              <Stars rating={detail.rating} />
-              <span>{detail.rating.toFixed(1)} average</span>
-            </div>
-          </div>
-
-          <div className="review-list">
-            {visibleReviews.map((review) => (
-              <Review key={review.id} review={review} />
-            ))}
-          </div>
-
-          {!showAllReviews ? (
-            <button
-              type="button"
-              className="btn btn-outline"
-              data-testid="show-all-reviews"
-              aria-busy={expanding}
-              disabled={expanding}
-              onClick={handleShowAll}
-            >
-              Show all {reviewRows.length} reviews
-            </button>
-          ) : (
-            <p className="reviews-expanded">Showing all {reviewRows.length} reviews for this piece.</p>
-          )}
-        </section>
+        <Suspense fallback={null}>
+          <ProductReviews key={detail.slug} detail={detail} />
+        </Suspense>
 
         <section className="related-section" data-testid="related-products">
           <div className="section-heading">

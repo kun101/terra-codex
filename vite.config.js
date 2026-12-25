@@ -18,6 +18,16 @@ const trimBootstrap = {
       if (selectors.length) rule.selectors = selectors;
       else rule.remove();
     });
+
+    // The storefront uses Bootstrap variables only through Bootstrap's
+    // own rules. Include references inside other variables and fallbacks.
+    const referenced = new Set();
+    root.walkDecls(({ value }) => {
+      for (const [, name] of value.matchAll(/var\(\s*(--bs-[\w-]+)/g)) referenced.add(name);
+    });
+    root.walkDecls(/^--bs-/, (declaration) => {
+      if (!referenced.has(declaration.prop)) declaration.remove();
+    });
   },
 };
 

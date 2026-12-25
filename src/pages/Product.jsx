@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import StudioImage from '../components/StudioImage.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import Stars from '../components/Stars.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 import { apiGet, formatPrice } from '../lib/api.js';
-import { computeRelated } from '../lib/similarity.js';
 
 const PriceChart = lazy(() => import('../components/PriceChart.jsx'));
 const ProductReviews = lazy(() => import('../components/ProductReviews.jsx'));
@@ -131,11 +130,6 @@ export default function Product({ preview }) {
     };
   }, [slug]);
 
-  const computedRelated = useMemo(() => computeRelated(catalog, detail), [catalog, detail]);
-  const related = computedRelated.length
-    ? computedRelated
-    : (detail?.related || []).map((item) => ({ categoryLabel: 'Stoneware', ...item }));
-
   if (loadStatus === 'error') {
     return (
       <div className="container product-missing">
@@ -173,6 +167,11 @@ export default function Product({ preview }) {
       </div>
     );
   }
+
+  const indices = catalog.find((item) => item.slug === detail.slug)?.relatedIndices;
+  const related = indices?.length
+    ? indices.map((index) => catalog[index])
+    : (detail.related || []).map((item) => ({ categoryLabel: 'Stoneware', ...item }));
 
   const sizeInfo = detail.sizes.find((size) => size.code === selectedSize) || detail.sizes[0];
   const unitPrice = detail.price + sizeInfo.priceDelta;

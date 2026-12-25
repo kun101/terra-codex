@@ -245,7 +245,32 @@ function prepareJson(value) {
   return prepareResponse('application/json; charset=utf-8', JSON.stringify(value));
 }
 
-const sendCatalog = prepareJson(listProducts('', '', 'featured'));
+const featuredCatalog = listProducts('', '', 'featured');
+const sendCatalog = prepareJson(featuredCatalog);
+
+// Search, pairings and similarity use only the title and body. Preserve
+// every occurrence in order, but send repeated text just once. Product
+// details and the public catalog still return the complete reviews.
+function storefrontCatalog(products) {
+  const texts = [];
+  const ids = new Map();
+  function textId({ title, body }) {
+    const key = JSON.stringify([title, body]);
+    if (!ids.has(key)) {
+      ids.set(key, texts.length);
+      texts.push({ title, body });
+    }
+    return ids.get(key);
+  }
+  const items = products.map(({ reviews, ...product }) => ({
+    ...product,
+    reviews: reviews.map(textId),
+  }));
+  return { products: items, texts };
+}
+
+export const sendStorefrontCatalog = prepareJson(storefrontCatalog(featuredCatalog.products));
+
 const details = new Map();
 for (const product of catalog) {
   details.set(product.slug, prepareJson({

@@ -60,6 +60,7 @@ export default defineConfig(({ isSsrBuild }) => ({
     port: 5173,
     proxy: {
       '/api': 'http://localhost:3000',
+      '/storefront': 'http://localhost:3000',
     },
   },
 }));

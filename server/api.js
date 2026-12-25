@@ -287,17 +287,15 @@ function storefrontCatalog(products) {
   // detail page's review order for the base vector and the catalog order
   // for candidates, preserving the original floating-point sums and ties.
   const positions = new Map(products.map((item, index) => [item, index]));
-  const items = products.map((product) => {
+  const relatedIndices = products.map((product) => {
     const detail = { ...product, reviews: newestReviews(product.reviews) };
-    // Leave detail-only fields in the public API.
-    const { attributes, sizes, sku, ratingCount, isPrimary, ...card } = product;
-    return {
-      ...card,
-      reviews: product.reviews.map(textId),
-      relatedIndices: computeRelated(products, detail).map((item) => positions.get(item)),
-    };
+    return computeRelated(products, detail).map((item) => positions.get(item));
   });
-  return { products: items, texts };
+  const items = products.map(({ reviews, ...product }) => ({
+    ...product,
+    reviews: reviews.map(textId),
+  }));
+  return { products: items, texts, relatedIndices };
 }
 
 export const sendStorefrontCatalog = prepareJson(storefrontCatalog(featuredCatalog.products));

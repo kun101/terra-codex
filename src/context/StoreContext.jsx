@@ -7,9 +7,10 @@ export const PROMO_STORAGE_KEY = 'store-promo-dismissed';
 const StoreContext = createContext(null);
 
 async function loadCatalog() {
-  const { products, texts } = await apiGet('/storefront/catalog.json');
-  return products.map((product) => ({
+  const { products, texts, relatedIndices } = await apiGet('/storefront/catalog.json');
+  return products.map((product, index) => ({
     ...product,
+    relatedIndices: relatedIndices?.[index],
     reviews: product.reviews.map((id) => texts[id]),
   }));
 }

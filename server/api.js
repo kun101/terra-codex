@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareResponse } from './response.js';
+import { computeRelated } from './similarity.js';
 import { Router } from 'express';
 
 const DATA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data');
@@ -264,7 +265,11 @@ function sendFiltered(res, { products, total }) {
 const featuredCatalog = listProducts('', '', 'featured');
 const sendCatalog = prepareJson(featuredCatalog);
 
-// Search, pairings and similarity use only the title and body. Preserve
+function newestReviews(reviews) {
+  return reviews.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+// Search and pairings use only the title and body. Preserve
 // every occurrence in order, but send repeated text just once. Product
 // details and the public catalog still return the complete reviews.
 function storefrontCatalog(products) {
@@ -278,10 +283,20 @@ function storefrontCatalog(products) {
     }
     return ids.get(key);
   }
-  const items = products.map(({ reviews, ...product }) => ({
-    ...product,
-    reviews: reviews.map(textId),
-  }));
+  // The storefront ranks by review text as well as attributes. Use the
+  // detail page's review order for the base vector and the catalog order
+  // for candidates, preserving the original floating-point sums and ties.
+  const positions = new Map(products.map((item, index) => [item, index]));
+  const items = products.map((product) => {
+    const detail = { ...product, reviews: newestReviews(product.reviews) };
+    // Leave detail-only fields in the public API.
+    const { attributes, sizes, sku, ratingCount, isPrimary, ...card } = product;
+    return {
+      ...card,
+      reviews: product.reviews.map(textId),
+      relatedIndices: computeRelated(products, detail).map((item) => positions.get(item)),
+    };
+  });
   return { products: items, texts };
 }
 
@@ -291,7 +306,7 @@ const details = new Map();
 for (const product of catalog) {
   details.set(product.slug, prepareJson({
     ...product,
-    reviews: product.reviews.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+    reviews: newestReviews(product.reviews),
     related: buildRelated(product, products),
     priceHistory: buildPriceHistory(product),
   }));

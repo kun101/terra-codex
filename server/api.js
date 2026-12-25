@@ -245,6 +245,22 @@ function prepareJson(value) {
   return prepareResponse('application/json; charset=utf-8', JSON.stringify(value));
 }
 
+// Preserve the order returned by listProducts, but serialize each immutable
+// review-heavy product only once. Never retain user queries or result sets.
+const productJson = new Map(catalog.map((product) => [product, Buffer.from(JSON.stringify(product))]));
+const listStart = Buffer.from('{"products":[');
+const separator = Buffer.from(',');
+
+function sendFiltered(res, { products, total }) {
+  const parts = [listStart];
+  for (const product of products) {
+    if (parts.length > 1) parts.push(separator);
+    parts.push(productJson.get(product));
+  }
+  parts.push(Buffer.from(`],"total":${total}}`));
+  res.type('application/json').send(Buffer.concat(parts));
+}
+
 const featuredCatalog = listProducts('', '', 'featured');
 const sendCatalog = prepareJson(featuredCatalog);
 
@@ -289,8 +305,7 @@ api.get('/products', (req, res) => {
   if ((!category || category === 'all') && !query && sort === 'featured') {
     return sendCatalog(req, res);
   }
-  // Avoid retaining arbitrary user searches in the cache.
-  res.json(listProducts(category, query, sort));
+  sendFiltered(res, listProducts(category, query, sort));
 });
 
 api.get('/products/:slug', (req, res) => {

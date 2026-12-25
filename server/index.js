@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { prepareResponse } from './response.js';
-import { api } from './api.js';
+import { api, sendStorefrontCatalog } from './api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -18,6 +18,11 @@ app.use(express.urlencoded({ extended: false }));
 
 app.get('/healthz', (req, res) => {
   res.json({ ok: true, uptime: process.uptime() });
+});
+
+app.get('/storefront/catalog.json', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  sendStorefrontCatalog(req, res);
 });
 
 app.use('/api', (req, res, next) => {

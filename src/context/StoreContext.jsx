@@ -6,6 +6,14 @@ export const PROMO_STORAGE_KEY = 'store-promo-dismissed';
 
 const StoreContext = createContext(null);
 
+async function loadCatalog() {
+  const { products, texts } = await apiGet('/storefront/catalog.json');
+  return products.map((product) => ({
+    ...product,
+    reviews: product.reviews.map((id) => texts[id]),
+  }));
+}
+
 function readStoredCart() {
   try {
     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
@@ -34,11 +42,11 @@ export function StoreProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([apiGet('/api/config'), apiGet('/api/products')])
-      .then(([nextConfig, productsPayload]) => {
+    Promise.all([apiGet('/api/config'), loadCatalog()])
+      .then(([nextConfig, products]) => {
         if (!active) return;
         setConfig(nextConfig);
-        setCatalog(productsPayload.products || []);
+        setCatalog(products);
         setStatus('ready');
       })
       .catch((loadError) => {

@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { webp } from '../lib/images.js';
 import { Link, useParams } from 'react-router-dom';
 import StudioImage from '../components/StudioImage.jsx';
 import ProductCard from '../components/ProductCard.jsx';
@@ -48,23 +47,23 @@ function ProductGallery({ detail }) {
   return (
     <div className="product-visual">
       <div className="product-media">
-        <img
+        <StudioImage
+          variant="gallery"
           className="product-main-image"
           data-testid="product-image"
-          srcSet={webp(detail.image)}
           src={detail.image}
           alt={detail.name}
         />
       </div>
       <div className="product-thumbs" aria-hidden="true">
         <div className="thumb active">
-          <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
+          <StudioImage variant="gallery" src={detail.image} alt="" loading="lazy" />
         </div>
         <div className="thumb">
           <StudioImage src="/images/room-preview.png" alt="" loading="lazy" />
         </div>
         <div className="thumb">
-          <img srcSet={webp(detail.image)} src={detail.image} alt="" loading="lazy" />
+          <StudioImage variant="gallery" src={detail.image} alt="" loading="lazy" />
         </div>
       </div>
     </div>

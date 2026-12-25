@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
+import StudioImage from './StudioImage.jsx';
 import { useStore } from '../context/StoreContext.jsx';
 
 export default function SiteHeader() {
@@ -9,7 +10,7 @@ export default function SiteHeader() {
       <div className="site-header-inner">
         <Link to="/" className="brand" aria-label="Terra and Kiln home">
           <span className="brand-mark" aria-hidden="true">
-            <img src="/images/logo.png" alt="" width="42" height="42" />
+            <StudioImage src="/images/logo.png" alt="" width="42" height="42" />
           </span>
           <span className="brand-type">
             <strong>Terra &amp; Kiln</strong>

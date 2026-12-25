@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import StudioImage from '../components/StudioImage.jsx';
 import ProductCard from '../components/ProductCard.jsx';
@@ -9,6 +9,33 @@ import { computeRelated } from '../lib/similarity.js';
 
 const PriceChart = lazy(() => import('../components/PriceChart.jsx'));
 const ProductReviews = lazy(() => import('../components/ProductReviews.jsx'));
+
+function ChartCard({ history }) {
+  const card = useRef(null);
+  const [nearby, setNearby] = useState(() => typeof IntersectionObserver === 'undefined');
+
+  useEffect(() => {
+    if (nearby) return;
+    // Start the chart about a screen ahead, then retain its legend and
+    // tooltip state even when the visitor scrolls past it.
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setNearby(true);
+    }, { rootMargin: '900px 0px' });
+    observer.observe(card.current);
+    return () => observer.disconnect();
+  }, [nearby]);
+
+  const placeholder = <canvas height="280" />;
+  return (
+    <div ref={card} className="chart-card" data-testid="price-chart">
+      {nearby ? (
+        <Suspense fallback={placeholder}>
+          <PriceChart history={history} />
+        </Suspense>
+      ) : placeholder}
+    </div>
+  );
+}
 
 function ProductIntro({ detail }) {
   return (
@@ -293,11 +320,7 @@ export default function Product({ preview }) {
               Range {formatPrice(lowPrice)} – {formatPrice(highPrice)}
             </p>
           </div>
-          <div className="chart-card" data-testid="price-chart">
-            <Suspense fallback={<canvas height="280" />}>
-              <PriceChart history={detail.priceHistory} />
-            </Suspense>
-          </div>
+          <ChartCard history={detail.priceHistory} />
         </section>
 
         <section className="room-section">

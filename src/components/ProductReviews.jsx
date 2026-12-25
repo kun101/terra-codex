@@ -1,9 +1,9 @@
 import { memo, useState, useTransition } from 'react';
-import moment from 'moment';
+import { reviewDate } from '../lib/reviewDate.js';
 import Stars from './Stars.jsx';
 
 const Review = memo(function Review({ review }) {
-  const date = moment(review.date);
+  const date = reviewDate(review.date);
   return (
     <article className="review-item" data-testid="review-item">
       <header>
@@ -14,10 +14,10 @@ const Review = memo(function Review({ review }) {
       <footer>
         <strong>{review.author}</strong>
         <span>{review.location}</span>
-        <span>{date.format('dddd, MMMM D, YYYY')}</span>
-        <span>{date.fromNow()}</span>
+        <span>{date.label}</span>
+        <span>{date.relative}</span>
         <span>{review.size}</span>
-        <span>used for {moment().diff(date, 'days')} days</span>
+        <span>used for {date.days} days</span>
         <span>{review.helpful} found this helpful</span>
       </footer>
     </article>

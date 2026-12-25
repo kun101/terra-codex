@@ -130,6 +130,7 @@ function createReviewScorer(bodyLength, bodyStride) {
   };
 }
 
+const priceLabels = new WeakMap();
 const scorePairings = createReviewScorer(90, 1);
 const scoreSearch = createReviewScorer(80, 2);
 
@@ -137,6 +138,8 @@ export function buildRecommendationBoard(products, draft) {
   const term = String(draft || 'clay').toLowerCase().trim() || 'clay';
   const scores = scorePairings(products, term);
 
+  // Tags recur across the collection. Cache distances for this draft only.
+  const tagDistances = new Map();
   const scored = products.map((product, index) => {
     let score = 0;
 
@@ -148,15 +151,15 @@ export function buildRecommendationBoard(products, draft) {
       score += scores.bodyOverlap[body] * 4;
     }
 
-    for (let i = 0; i < product.tags.length; i += 1) {
-      score += 3 / (1 + levenshtein(term, product.tags[i]));
+    for (const tag of product.tags) {
+      if (!tagDistances.has(tag)) tagDistances.set(tag, levenshtein(term, tag));
+      score += 3 / (1 + tagDistances.get(tag));
     }
 
     score += product.rating * 0.4;
 
-    const priceLabel = formatPrice(product.price);
-
-    return { ...product, _score: score, priceLabel };
+    if (!priceLabels.has(product)) priceLabels.set(product, formatPrice(product.price));
+    return { ...product, _score: score, priceLabel: priceLabels.get(product) };
   });
 
   scored.sort((a, b) => b._score - a._score || a.slug.localeCompare(b.slug));

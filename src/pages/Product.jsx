@@ -28,9 +28,11 @@ function ChartCard({ history }) {
   const placeholder = <canvas height="280" />;
   return (
     <div ref={card} className="chart-card" data-testid="price-chart">
-      <Suspense fallback={placeholder}>
-        {nearby ? <PriceChart history={history} /> : placeholder}
-      </Suspense>
+      {nearby ? (
+        <Suspense fallback={placeholder}>
+          <PriceChart history={history} />
+        </Suspense>
+      ) : placeholder}
     </div>
   );
 }
